@@ -15,7 +15,8 @@ def numeric_answer(value):
     if len(value) > 128 or not NUMBER.fullmatch(value):
         return None
     try:
-        return Fraction(value)
+        numerator, slash, denominator = value.partition("/")
+        return Fraction(numerator) / int(denominator) if slash else Fraction(numerator)
     except (ValueError, ZeroDivisionError, OverflowError):
         return None
 
