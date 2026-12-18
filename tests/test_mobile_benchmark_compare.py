@@ -120,3 +120,15 @@ def test_local_loader_rejects_duplicate_and_partial(tmp_path):
     path.write_text(json.dumps(corrupt), encoding="utf-8")
     with pytest.raises(ValueError, match="completed"):
         load_reports([path, tmp_path / "missing1.json", tmp_path / "missing2.json"])
+
+
+def test_copied_reports_do_not_count_as_independent_runs(tmp_path):
+    paths = [tmp_path / f"trial-{i}.json" for i in range(3)]
+    first = sample(seconds=0.2)
+    paths[0].write_text(json.dumps(first), encoding="utf-8")
+    paths[1].write_text(json.dumps(first, indent=2, sort_keys=True), encoding="utf-8")
+    paths[2].write_text(json.dumps(sample(seconds=0.3)), encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate benchmark report content"):
+        load_reports(paths)
+    paths[1].write_text(json.dumps(sample(seconds=0.25)), encoding="utf-8")
+    assert len(load_reports(paths)) == 3

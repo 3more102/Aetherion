@@ -108,12 +108,19 @@ def load_reports(paths: list[str | Path]) -> list[dict]:
     _check(len({str(Path(p).resolve()) for p in paths}) == len(paths),
            "Duplicate benchmark report paths are not independent trials")
     reports = []
+    seen = set()
     for path in paths:
         p = Path(path)
         _check(p.stat().st_size <= 1_000_000, "Benchmark JSON exceeds the 1 MB limit")
         try:
             report = json.loads(p.read_text(encoding="utf-8"))
-            reports.append(validate_report(report))
+            validate_report(report)
+            # Distinct names or JSON formatting do not make a copied run independent.
+            canonical = json.dumps(report, sort_keys=True, separators=(",", ":"))
+            _check(canonical not in seen,
+                   "Duplicate benchmark report content is not an independent trial")
+            seen.add(canonical)
+            reports.append(report)
         except (ValueError, UnicodeError) as error:
             raise ValueError(f"{p.name}: {error}") from error
     return reports
