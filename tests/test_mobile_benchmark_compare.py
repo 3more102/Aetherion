@@ -120,3 +120,17 @@ def test_local_loader_rejects_duplicate_and_partial(tmp_path):
     path.write_text(json.dumps(corrupt), encoding="utf-8")
     with pytest.raises(ValueError, match="completed"):
         load_reports([path, tmp_path / "missing1.json", tmp_path / "missing2.json"])
+
+
+def test_throughput_ratio_is_computed_before_rounding_display_medians():
+    baseline = [sample(seconds=16 / rate) for rate in (7.999, 8.0, 8.001, 8.002)]
+    candidate = [sample("int4_kv_cache", model="b", seconds=16 / rate)
+                 for rate in (16.0, 16.001, 16.002, 16.003)]
+    for group in (baseline, candidate):
+        for report in group:
+            report["byte_tokens_per_inference_second"] = round(
+                report["byte_tokens_per_inference_second"], 3)
+    result = compare_reports(baseline, candidate)
+    assert result["candidate_over_baseline_throughput_ratio"] == 2.0001
+    assert result["baseline"]["median_byte_tokens_per_second"] == round((8.0 + 8.001) / 2, 3)
+    assert result["candidate"]["median_byte_tokens_per_second"] == round((16.001 + 16.002) / 2, 3)

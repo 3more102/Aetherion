@@ -138,8 +138,8 @@ def _cohort(reports: list[dict], label: str) -> dict:
         "model_sha256_prefix": first["model_sha256"][:12],
         "trials": len(reports),
         "model_bytes": first["model_file_bytes"],
-        "median_byte_tokens_per_second": round(
-            median(r["byte_tokens_per_inference_second"] for r in reports), 3),
+        "median_byte_tokens_per_second": median(
+            r["byte_tokens_per_inference_second"] for r in reports),
         "median_overall_p95_ms": round(
             median(r["latency_ms"]["overall"]["p95_ms"] for r in reports), 3),
     }
@@ -161,6 +161,10 @@ def compare_reports(baseline: list[dict], candidate: list[dict]) -> dict:
            "Comparison refused: cached and full-window modes differ")
     _check(_device_contract(a) == _device_contract(b),
            "Comparison refused: browser/device hints differ")
+    metric = "median_byte_tokens_per_second"
+    throughput_ratio = right[metric] / left[metric]
+    # Keep displayed cohort values rounded without rounding the ratio's operands.
+    left[metric], right[metric] = round(left[metric], 3), round(right[metric], 3)
     return {
         "status": "comparable_benchmarks_not_statistical_significance",
         "source_model_sha256_prefix": a["source_model_sha256"][:12],
@@ -168,9 +172,7 @@ def compare_reports(baseline: list[dict], candidate: list[dict]) -> dict:
         "window_byte_tokens": a["window_byte_tokens"],
         "baseline": left,
         "candidate": right,
-        "candidate_over_baseline_throughput_ratio": round(
-            right["median_byte_tokens_per_second"] /
-            left["median_byte_tokens_per_second"], 4),
+        "candidate_over_baseline_throughput_ratio": round(throughput_ratio, 4),
         "candidate_over_baseline_model_size_ratio": round(
             right["model_bytes"] / left["model_bytes"], 4),
         "caveat": ("Same browser user-agent does not prove the same physical device. "
