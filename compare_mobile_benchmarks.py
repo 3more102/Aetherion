@@ -79,8 +79,8 @@ def validate_report(data: dict) -> dict:
                f"Invalid {phase} sample count")
         for name in ("min_ms", "mean_ms", "median_ms", "p95_ms", "max_ms"):
             _check(_positive(stats.get(name)), f"Invalid {phase} {name}")
-        _check(stats["min_ms"] <= stats["median_ms"] <= stats["max_ms"] and
-               stats["min_ms"] <= stats["p95_ms"] <= stats["max_ms"],
+        _check(stats["min_ms"] <= stats["median_ms"] <= stats["p95_ms"] <= stats["max_ms"] and
+               stats["min_ms"] <= stats["mean_ms"] <= stats["max_ms"],
                f"Inconsistent {phase} latency order")
         if phase != "overall":
             total += stats["samples"]
