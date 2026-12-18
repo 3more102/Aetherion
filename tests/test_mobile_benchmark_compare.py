@@ -120,3 +120,23 @@ def test_local_loader_rejects_duplicate_and_partial(tmp_path):
     path.write_text(json.dumps(corrupt), encoding="utf-8")
     with pytest.raises(ValueError, match="completed"):
         load_reports([path, tmp_path / "missing1.json", tmp_path / "missing2.json"])
+
+
+@pytest.mark.parametrize(("overrides", "message"), [
+    ({"mean_ms": 25}, "overall"),
+    ({"mean_ms": 4}, "overall"),
+    ({"p95_ms": 9}, "overall"),
+])
+def test_reject_physically_inconsistent_latency_statistics(overrides, message):
+    report = sample()
+    report["latency_ms"]["overall"].update(overrides)
+    with pytest.raises(ValueError, match=f"Inconsistent {message} latency"):
+        validate_report(report)
+
+
+def test_valid_latency_statistic_boundaries():
+    report = sample()
+    report["latency_ms"]["overall"].update(
+        min_ms=10, mean_ms=10, median_ms=10, p95_ms=10, max_ms=10,
+    )
+    assert validate_report(report) is report
