@@ -91,6 +91,13 @@ def validate_report(data: dict) -> dict:
         _check(phases.get("full_window") is None and
                (phases.get("prefill") is not None or phases.get("decode") is not None),
                "Cached report has incompatible phase labels")
+        # "Hi" has two byte tokens. The first warmup prefills, and the
+        # second uses one decode slot if the window still has room. Once
+        # full, the sliding-window path prefills on every remaining step.
+        decode_count = min(16, max(0, data["window_byte_tokens"] - 3))
+        _check((phases.get("decode") or {}).get("samples", 0) == decode_count and
+               (phases.get("prefill") or {}).get("samples", 0) == 16 - decode_count,
+               "Cached phase counts disagree with the benchmark protocol and context window")
     else:
         _check(phases.get("prefill") is None and phases.get("decode") is None and
                phases.get("full_window") is not None,
