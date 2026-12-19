@@ -62,9 +62,31 @@ def score(task, prediction):
     raise ValueError("Unknown task kind: " + kind)
 
 
+def _unique_json_fields(pairs):
+    record = {}
+    for name, value in pairs:
+        if name in record:
+            raise ValueError(f"Duplicate JSON field: {name}")
+        record[name] = value
+    return record
+
+
+def read_jsonl_records(raw, path):
+    """Decode JSONL records without silently discarding duplicate fields."""
+    rows = []
+    for lineno, line in enumerate(raw.decode("utf-8").split("\n"), 1):
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line, object_pairs_hook=_unique_json_fields))
+        except ValueError as exc:
+            raise ValueError(f"{path}:{lineno}: {exc}") from exc
+    return rows
+
+
 def load_tasks(path):
     raw = Path(path).read_bytes()
-    rows = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+    rows = read_jsonl_records(raw, path)
     ids = set()
     for task in rows:
         if not isinstance(task, dict) or any(not isinstance(task.get(k), str) or not task[k].strip()
