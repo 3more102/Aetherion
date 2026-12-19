@@ -84,3 +84,32 @@ def test_reject_invalid_icon_dimensions(staged, tmp_path):
     (staged / "icons" / "icon-512.png").write_bytes(fake_png(192))
     with pytest.raises(ValueError, match="512px"):
         build_pwa_zip(staged, tmp_path / "out.zip")
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_cli_zip_write_failure_does_not_publish_partial_bundle(staged, tmp_path, monkeypatch, existing):
+    import sys
+    from mobile.package_pwa import main
+
+    out = tmp_path / "release.zip"
+    if existing:
+        build_pwa_zip(staged, out)
+    original = out.read_bytes() if existing else None
+    original_names = set(tmp_path.iterdir())
+    real_write = ZipFile.writestr
+
+    def fail_after_first(archive, entry, *args, **kwargs):
+        if archive.namelist():
+            raise OSError("simulated write failure")
+        return real_write(archive, entry, *args, **kwargs)
+
+    monkeypatch.setattr(ZipFile, "writestr", fail_after_first)
+    monkeypatch.setattr(sys, "argv", ["package_pwa.py", "--mobile-dir", str(staged),
+                                     "--output", str(out)])
+    with pytest.raises(OSError, match="simulated write failure"):
+        main()
+    assert set(tmp_path.iterdir()) == original_names
+    if existing:
+        assert out.read_bytes() == original
+    else:
+        assert not out.exists()

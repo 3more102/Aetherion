@@ -11,6 +11,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import struct
+from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
@@ -96,17 +97,22 @@ def build_pwa_zip(source: str | Path, destination: str | Path) -> dict:
     output.parent.mkdir(parents=True, exist_ok=True)
     if output == root or output in [root / name for name in files]:
         raise ValueError("Output would overwrite a PWA asset")
-    with ZipFile(output, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
-        for name in sorted(set(files)):
-            info = ZipInfo(name, date_time=EPOCH)
+    # Only expose the new bundle after its central directory is complete.
+    # A sibling staging directory keeps the replacement on the same filesystem.
+    with TemporaryDirectory(prefix=".pwa-package-", dir=output.parent) as work:
+        staged = Path(work) / output.name
+        with ZipFile(staged, "w", compression=ZIP_DEFLATED, compresslevel=6) as archive:
+            for name in sorted(set(files)):
+                info = ZipInfo(name, date_time=EPOCH)
+                info.compress_type = ZIP_DEFLATED
+                info.external_attr = 0o644 << 16
+                archive.writestr(info, (root / name).read_bytes(), compress_type=ZIP_DEFLATED,
+                                 compresslevel=6)
+            info = ZipInfo("PACKAGE_INFO.json", date_time=EPOCH)
             info.compress_type = ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            archive.writestr(info, (root / name).read_bytes(), compress_type=ZIP_DEFLATED,
-                             compresslevel=6)
-        info = ZipInfo("PACKAGE_INFO.json", date_time=EPOCH)
-        info.compress_type = ZIP_DEFLATED
-        info.external_attr = 0o644 << 16
-        archive.writestr(info, json.dumps(inventory, indent=2, sort_keys=True) + "\n")
+            archive.writestr(info, json.dumps(inventory, indent=2, sort_keys=True) + "\n")
+        staged.replace(output)
     return {
         "output": str(output),
         "bundle_bytes": output.stat().st_size,
