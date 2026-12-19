@@ -32,7 +32,7 @@ def audit_corpus(directory, allowed_licenses):
             if ext == "txt":
                 text_bytes = payload
             else:
-                records = [json.loads(line) for line in payload.decode("utf-8").splitlines() if line.strip()]
+                records = [json.loads(line) for line in payload.decode("utf-8").split("\n") if line.strip()]
         if not records:
             raise ValueError(f"Empty split: {split}")
         for record in records:
