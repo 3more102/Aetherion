@@ -7,7 +7,7 @@ from pathlib import Path
 from hashlib import sha256
 
 NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:/[+-]?\d+)?")
-FENCE = re.compile(r"\A```(?:python|py)?[ \t]*\n(.*?)\n```\Z", re.S)
+FENCE = re.compile(r"\A```(?:python|py)?[ \t]*\r?\n(.*?)\r?\n```\Z", re.S)
 
 
 def numeric_answer(value):
