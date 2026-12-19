@@ -4,12 +4,12 @@ import json
 from pathlib import Path
 from hashlib import sha256
 
-from aetherion.task_eval import load_tasks, summarize
+from aetherion.task_eval import load_tasks, read_jsonl_records, summarize
 
 
 def read_predictions(path):
     raw = Path(path).read_bytes()
-    rows = [json.loads(line) for line in raw.decode("utf-8").splitlines() if line.strip()]
+    rows = read_jsonl_records(raw, path)
     result = {}
     for row in rows:
         if (not isinstance(row, dict) or not isinstance(row.get("id"), str)
@@ -29,10 +29,16 @@ def main():
     p.add_argument("--device", default="auto")
     p.add_argument("--tokens", type=int, default=64)
     args = p.parse_args()
-    tasks, task_hash = load_tasks(args.tasks)
+    try:
+        tasks, task_hash = load_tasks(args.tasks)
+    except (OSError, ValueError) as exc:
+        p.error(str(exc))
     provenance = {"tasks_sha256": task_hash}
     if args.predictions:
-        predictions, fingerprint = read_predictions(args.predictions)
+        try:
+            predictions, fingerprint = read_predictions(args.predictions)
+        except (OSError, ValueError) as exc:
+            p.error(str(exc))
         provenance.update(mode="offline", predictions_sha256=fingerprint)
     else:
         if not args.tokenizer or args.tokens < 1:
