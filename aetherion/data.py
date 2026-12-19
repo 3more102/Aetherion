@@ -28,7 +28,8 @@ def read_documents(paths: list[Path]) -> tuple[list[dict], dict]:
     for path in sorted(paths, key=str):
         raw = path.read_bytes()
         input_hashes[str(path)] = digest(raw)
-        for lineno, line in enumerate(raw.decode("utf-8").splitlines(), 1):
+        # JSONL uses LF delimiters; Unicode separators can appear within strings.
+        for lineno, line in enumerate(raw.decode("utf-8").split("\n"), 1):
             if not line.strip():
                 continue
             try:

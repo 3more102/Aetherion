@@ -68,7 +68,7 @@ def screen_cross_split(
     counts = {}
     for split in SPLITS:
         records = [json.loads(line) for line in
-                   (directory / f"{split}.jsonl").read_text(encoding="utf-8").splitlines()
+                   (directory / f"{split}.jsonl").read_text(encoding="utf-8").split("\n")
                    if line.strip()]
         counts[split] = len(records)
         for record in records:

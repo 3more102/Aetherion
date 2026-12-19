@@ -49,3 +49,49 @@ def test_permission_and_source_group_requirements(tmp_path):
     make_dataset(path, count=2)
     with pytest.raises(ValueError, match="three distinct"):
         prepare([path], tmp_path / "out2")
+
+
+@pytest.mark.parametrize("command, escaped", [
+    ("prepare_data.py", False),
+    ("audit_corpus.py", True),
+    ("screen_corpus.py", True),
+])
+def test_corpus_clis_preserve_unicode_line_separators(tmp_path, command, escaped):
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    path = tmp_path / "input.jsonl"
+    output = tmp_path / "prepared"
+    # These are valid unescaped JSON string characters, not JSONL delimiters.
+    texts = [f"فقرة {i}\u2028السطر\u2029الفقرة\u0085النهاية" for i in range(3)]
+    rows = [json.dumps({"id": str(i), "source": f"source{i}", "license": "CC0-1.0",
+                        "authorized": True, "text": text}, ensure_ascii=escaped)
+            for i, text in enumerate(texts)]
+    # Exercise both CRLF separators and an unterminated final record.
+    path.write_bytes("\r\n".join(rows).encode("utf-8"))
+
+    def run(script, *args):
+        return subprocess.run([sys.executable, str(root / script), *map(str, args)],
+                              cwd=root, capture_output=True, text=True, encoding="utf-8")
+
+    prepared = run("prepare_data.py", path, "--output-dir", output)
+    assert prepared.returncode == 0, prepared.stderr
+    expected = []
+    for split in ("train", "validation", "test"):
+        payload = (output / f"{split}.jsonl").read_bytes().decode("utf-8")
+        rows = [json.loads(line) for line in payload.split("\n") if line]
+        assert len(rows) == 1
+        expected.append(rows[0]["text"])
+        assert (output / f"{split}.txt").read_bytes() == (rows[0]["text"] + "\n").encode()
+    assert sorted(expected) == sorted(texts)
+    if command != "prepare_data.py":
+        result = run(command, output, "--allow-license", "CC0-1.0")
+        assert result.returncode == 0, result.stderr
+        report = json.loads(result.stdout)
+        if command == "audit_corpus.py":
+            assert {k: v["documents"] for k, v in report["splits"].items()} == dict.fromkeys(
+                ("train", "validation", "test"), 1)
+        else:
+            assert report["split_document_counts"] == dict.fromkeys(("train", "validation", "test"), 1)
+            assert report["requires_manual_review"] is False
