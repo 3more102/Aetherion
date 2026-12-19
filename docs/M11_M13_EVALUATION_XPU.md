@@ -11,6 +11,9 @@ fixtures and must not be used to claim model capability.
 
     python evaluate_tasks.py --tasks data/eval_smoke_tasks.jsonl --predictions predictions.jsonl
 
+The offline --predictions path requires only Python's standard library; it does
+not import PyTorch. Model-backed scoring still requires the model dependencies.
+
 Each prediction row has id and prediction. When the M8–M10 chat module is
 available, use --checkpoint checkpoints/instruct.pt --tokenizer
 artifacts/tokenizer.json instead of --predictions. Generation is greedy.
